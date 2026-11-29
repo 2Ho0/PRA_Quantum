@@ -26,7 +26,7 @@ import sys
 import numpy as np
 from scipy.interpolate import CubicSpline
 
-from common import CAT, INK, MUTED, ORDINAL, RESULTS, save_figure, save_json, style
+from common import CAT, INK, MUTED, ORDINAL, RESULTS, TEXT_W, save_figure, save_json, style
 from e6_ion_learning import N, PAIRS, RAD_S, ansatz, observables, per_setting_tables, series_from
 from e6c_validation import load
 
@@ -274,25 +274,29 @@ def plot(r, out, curves):
     plt = style()
     times, cq, se, z, ix = r["times"], r["cq"], r["se"], r["z"], r["ix"]
     ecols, ew = energy_weights(z["theta_Y15"])
-    fig, axes = plt.subplots(2, 3, figsize=(13.0, 6.6))
+    short = ("mean $Z$", "mean $ZZ$", "Y15 energy (rad/s)")
+    fig, axes = plt.subplots(2, 3, figsize=(TEXT_W, 4.5), sharex=True)
     for q, name in enumerate(QUANTITIES):
         for s in (0, 1):
             ax = axes[s, q]
             ax.axvspan(0.0, T_LEARN, color=MUTED, alpha=0.08, lw=0)
-            ax.errorbar(times, cq[s, :, q] - cq[s, 0, q], yerr=Z95 * se[s, :, q], fmt="o", ms=3.5, color=INK, lw=0.8,
-                        capsize=0, label="BEQS data")
+            ax.errorbar(times, cq[s, :, q] - cq[s, 0, q], yerr=Z95 * se[s, :, q], fmt="o", ms=2.5, color=INK, lw=0.7,
+                        capsize=0, label="data")
             for v, c, ls in (("Y15", MUTED, ":"), ("X15", CAT[0], "-"), ("Xb15", CAT[1], "--")):
                 pm = conserved(z[f"pred_{v}"][s], ix, ecols, ew)[:, q]
-                ax.plot(times, pm - pm[0], color=c, ls=ls, lw=1.4, label=v)
+                ax.plot(times, pm - pm[0], color=c, ls=ls, lw=1.1, label=v)
             if q == 0:
-                ax.plot(times, curves[s][1], color=CAT[2], lw=1.4, label="X15 fields on measured <X_i>, <Y_i>")
-            ax.set_title(f"({'abcdef'[3 * s + q]}) {name}, initial state {s + 1}", fontsize=9)
-            ax.set_xlabel("t (ms)")
-            ax.set_ylabel("change since t = 0")
+                ax.plot(times, curves[s][1], color=CAT[2], lw=1.1, ls="-.",  # not by color alone (2026-11-24)
+                        label="X15 on measured $\\langle X_i\\rangle$, $\\langle Y_i\\rangle$")
+            ax.set_title(f"({'abcdef'[3 * s + q]}) {short[q]}, state {s + 1}")
+            if s == 1:
+                ax.set_xlabel("$t$ (ms)")
+            if q == 0:
+                ax.set_ylabel("change since $t = 0$")
     handles, labels = axes[0, 0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", ncol=5, fontsize=8, bbox_to_anchor=(0.5, -0.01))
+    fig.legend(handles, labels, loc="lower center", ncol=5, bbox_to_anchor=(0.5, 0.0))
+    fig.tight_layout(rect=(0, 0.06, 1, 1))
     fig.suptitle("E17: conserved quantities of the learned models in the BEQS data (measured by Kraft et al.)")
-    fig.tight_layout(rect=(0, 0.05, 1, 1))
     return save_figure(fig, "e17_neutral_diagnosis")
 
 

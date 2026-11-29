@@ -24,7 +24,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from scipy.optimize import lsq_linear
 
-from common import CAT, INK, MUTED, ORDINAL, RESULTS, save_figure, save_json, style
+from common import CAT, INK, MUTED, ORDINAL, RESULTS, TEXT_W, save_figure, save_json, style
 from e6_ion_learning import (DEFECT, N, PAIRS, RAD_S, ansatz, observables, per_setting_tables, physical,
                              product_state, series_from)
 from e6c_validation import charge_classes, combine, combine_sem, load
@@ -308,7 +308,7 @@ def plot(times, pred, data, sem, out):
     plt = style()
     obs = observables()
     k = {p: m for m, p in enumerate(obs)}
-    fig, axes = plt.subplots(2, 2, figsize=(10.0, 7.6))
+    fig, axes = plt.subplots(2, 2, figsize=(TEXT_W, 5.3))
     ax = axes[0, 0]
     table = out["validation rms (t > 5 ms) by class"]
     names = list(table)
@@ -316,14 +316,14 @@ def plot(times, pred, data, sem, out):
             ("Y15", CAT[2], "v"), ("Xb15", ORDINAL[3], "*"), ("Xb30", MUTED, "P")]
     for j, (v, c, mk) in enumerate(show):
         ax.plot([table[n][v] for n in names], np.arange(len(names)) + 0.09 * (j - 3), mk, color=c,
-                ms=8 if mk == "*" else 6, label=v, ls="none")
-    ax.plot([table[n]["SEM"] for n in names], np.arange(len(names)), "|", color=INK, ms=14, mew=2,
+                ms=6 if mk == "*" else 4.5, label=v, ls="none")
+    ax.plot([table[n]["SEM"] for n in names], np.arange(len(names)), "|", color=INK, ms=10, mew=1.5,
             label="statistical error")
-    ax.set_yticks(np.arange(len(names)), [n.replace("±", "±") for n in names])
+    ax.set_yticks(np.arange(len(names)), names)
     ax.invert_yaxis()
-    ax.set_xlabel("out-of-sample rms error, 5 < t ≤ 10 ms")
+    ax.set_xlabel("out-of-sample rms error, $5 < t \\leq 10$ ms")
     ax.set_title("(a) validation by charge class")
-    ax.legend(fontsize=7, loc="lower right")
+    ax.legend(loc="lower right", ncol=2)
     nn = [(i, i + 1) for i in range(N - 1)]
 
     def flipflop(v, s):
@@ -333,35 +333,33 @@ def plot(times, pred, data, sem, out):
     def zmean(v, s):
         return np.mean([v[s][:, k[((i, "Z"),)]] for i in range(N)], axis=0)
 
-    for ax, f, title in ((axes[0, 1], flipflop, "(b) nearest-neighbour flip-flop $(XX+YY)/2$ (q = 0)"),
-                         (axes[1, 0], zmean, "(c) site-averaged $\\langle Z\\rangle$ (q = 0)")):
+    for ax, f, title in ((axes[0, 1], flipflop, "(b) flip-flop $(XX+YY)/2$, $q = 0$"),
+                         (axes[1, 0], zmean, "(c) site-averaged $\\langle Z\\rangle$, $q = 0$")):
         for s, ls in ((0, "-"), (1, "--")):
-            ax.plot(times, f(data, s), "o", color=INK, ms=3.5, label="data" if s == 0 else None)
+            ax.plot(times, f(data, s), "o", color=INK, ms=3, label="data" if s == 0 else None)
             for v, c in (("W15", ORDINAL[0]), ("S15", ORDINAL[1]), ("X15", CAT[1])):
-                ax.plot(times, f(pred[v], s), ls, color=c, label=v if s == 0 else None)
+                ax.plot(times, f(pred[v], s), ls, color=c, lw=1.1, label=v if s == 0 else None)
         ax.axvspan(0, 1.5, color=MUTED, alpha=0.08, lw=0)
-        ax.set_xlabel("t (ms)")
+        ax.set_xlabel("$t$ (ms)")
         ax.set_title(title)
-        ax.legend(fontsize=7)
-    axes[0, 1].text(0.98, 0.04, "solid: state 1, dashed: state 2; shaded: learning window",
-                    transform=axes[0, 1].transAxes, ha="right", fontsize=7, color=MUTED)
+        ax.legend()
     ax = axes[1, 1]
     p, b = out["parameters"], out["bootstrap"]
     for v, c in (("Xb15", CAT[1]), ("Xb30", CAT[2])):
         win = VARIANTS[v][4]
         tt = np.linspace(0, win, 50)
         g, be = p[v]["gamma_c (rad/s)"], p[v]["beta (rad/s per ms)"]
-        ax.plot(tt, g + be * tt, color=c, label=f"{v}: $\\gamma_c$ + $\\beta t$, $\\beta$ = {be:.1f} ± {b[v]['beta sd']:.1f}")
+        ax.plot(tt, g + be * tt, color=c, label=f"{v}: $\\gamma_c+\\beta t$, $\\beta = {be:.1f} \\pm {b[v]['beta sd']:.1f}$")
     for v, c in (("X15", CAT[1]), ("X30", CAT[2])):
         g, sd = p[v]["gamma_c (rad/s)"], b[v]["gamma_c sd"]
         ax.axhspan(g - sd, g + sd, color=c, alpha=0.15, lw=0)
-        ax.axhline(g, color=c, ls=":", label=f"{v}: constant $\\gamma_c$ = {g:.1f} ± {sd:.1f}")
-    ax.set_xlabel("t (ms)")
+        ax.axhline(g, color=c, ls=":", label=f"{v}: constant $\\gamma_c = {g:.1f} \\pm {sd:.1f}$")
+    ax.set_xlabel("$t$ (ms)")
     ax.set_ylabel("collective rate (rad/s)")
-    ax.set_title("(d) memory test: growing collective rate?")
-    ax.legend(fontsize=7)
-    fig.suptitle("E11: which generator do the BEQS 10-ion data support? (data: Kraft et al.)")
+    ax.set_title("(d) learned collective rate")
+    ax.legend()
     fig.tight_layout()
+    fig.suptitle("E11: which generator do the BEQS 10-ion data support? (data: Kraft et al.)")
     return save_figure(fig, "e11_model_selection")
 
 

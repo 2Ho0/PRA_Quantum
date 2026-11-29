@@ -119,7 +119,7 @@ from concurrent.futures import ProcessPoolExecutor  # noqa: E402
 
 import numpy as np  # noqa: E402
 
-from common import CAT, INK, MUTED, RESULTS, save_figure, save_json, style  # noqa: E402
+from common import CAT, INK, MUTED, RESULTS, TEXT_W, save_figure, save_json, style  # noqa: E402
 from e6_ion_learning import N, PAIRS, ansatz, observables, per_setting_tables  # noqa: E402
 from e6c_validation import load  # noqa: E402
 from e11_model_selection import EMISSION_D52  # noqa: E402
@@ -641,57 +641,57 @@ def analyse():
 
 def plot(out, red):
     plt = style()
-    fig, axes = plt.subplots(1, 3, figsize=(13.8, 4.0))
+    fig, axes = plt.subplots(1, 3, figsize=(TEXT_W, 2.5))
     ax = axes[0]
     rb = out["step B, arm redrawn (confirmatory)"]["per neutral class"]
     yb = out["step B, arm Y15 (reported only)"]["per neutral class"]
     ax.axvspan(*MARGIN, color=CAT[2], alpha=0.10, lw=0)
     for y, n in enumerate(NEUTRAL):
         lo, _, hi = rb[n]["null 2.5%, 50%, 97.5%"]
-        ax.plot([lo, hi], [y, y], "-", color=MUTED, lw=4, alpha=0.45, solid_capstyle="butt")
-        ax.plot(rb[n]["pooled factor"], y, "o", color=CAT[0], ms=6, label="redrawn currents (48)" if y == 0 else None)
-        ax.plot(yb[n]["pooled factor"], y + 0.22, "o", mfc="none", color=CAT[1], ms=5,
-                label="Y15 currents (8, shared truth)" if y == 0 else None)
+        ax.plot([lo, hi], [y, y], "-", color=MUTED, lw=3, alpha=0.45, solid_capstyle="butt")
+        ax.plot(rb[n]["pooled factor"], y, "o", color=CAT[0], ms=4.5, label="redrawn currents (48)" if y == 0 else None)
+        ax.plot(yb[n]["pooled factor"], y + 0.22, "o", mfc="none", color=CAT[1], ms=4,
+                label="shared currents (8)" if y == 0 else None)
     ax.axvline(1.0, color=MUTED, lw=0.6, ls=":")
     ax.set_yticks(range(len(NEUTRAL)), NEUTRAL)
     ax.set_ylim(len(NEUTRAL) - 0.4, -0.9)
-    ax.set_xlabel("pooled factor against the exact truth, t > 1.5 ms")
-    ax.legend(fontsize=6.5, loc="upper right", title="green: rule S3; grey: null 2.5-97.5%", title_fontsize=6.5)
-    ax.set_title("(a) step B: synthetic drift worlds", fontsize=9)
+    ax.set_xlabel("pooled calibration factor")
+    ax.legend(loc="upper right")
+    ax.set_title("(a) synthetic data with drift")
     ax = axes[1]
     if "step A (data)" in out:
         st = out["step A (data)"]
-        for u, (key, label, color, mk) in enumerate((("factors of S with the E25 band", "S, E25 band", MUTED, "s"),
-                                                     ("factors of S_D with the E27 band", "S_D, E27 band", INK, "D"),
-                                                     ("factors of T with its band (t > 1.5 ms)", "T, E29 band", CAT[0],
+        for u, (key, label, color, mk) in enumerate((("factors of S with the E25 band", "S (E25)", MUTED, "s"),
+                                                     ("factors of S_D with the E27 band", "S$_D$ (E27)", INK, "D"),
+                                                     ("factors of T with its band (t > 1.5 ms)", "T (E29)", CAT[0],
                                                       "o"))):
-            ax.plot([st[key][n] for n in NEUTRAL], np.arange(len(NEUTRAL)) + 0.15 * (u - 1), mk, color=color, ms=5,
+            ax.plot([st[key][n] for n in NEUTRAL], np.arange(len(NEUTRAL)) + 0.15 * (u - 1), mk, color=color, ms=4,
                     label=label)
         q95 = [st["null of the factor: 90%, 95%"][n][1] for n in NEUTRAL]
-        ax.plot(q95, np.arange(len(NEUTRAL)) + 0.15, "|", color=CAT[0], ms=12, mew=1.2, alpha=0.6,
-                label="T: 95% null (rule B'')")
+        ax.plot(q95, np.arange(len(NEUTRAL)) + 0.15, "|", color=CAT[0], ms=10, mew=1.2, alpha=0.6,
+                label="T, null 95%")
         ax.axvline(1.0, color=MUTED, lw=0.6, ls=":")
         ax.set_yticks(range(len(NEUTRAL)), NEUTRAL)
-        ax.invert_yaxis()
-        ax.set_xlabel("calibration factor on the data, t > 1.5 ms")
+        ax.set_ylim(len(NEUTRAL) - 0.5, -1.7)
+        ax.set_xlabel("calibration factor")
         ax.set_xlim(0.35, 2.85)
-        ax.legend(fontsize=6.5, loc="center right")
-    ax.set_title("(b) step A: data", fontsize=9)
+        ax.legend(loc="upper center", ncol=2, columnspacing=0.6, handletextpad=0.3)
+    ax.set_title("(b) data")
     ax = axes[2]
     Dt = np.array([p["x_true"][45:90] for p in red]).ravel() * 1e3
-    for key, label, color, ms in (("x_ls", "least squares", MUTED, 2), ("x_hat", "T", CAT[0], 3)):
+    for key, label, color, ms in (("x_ls", "least squares", MUTED, 1.5), ("x_hat", "T", CAT[0], 2.5)):
         Dh = np.array([p[key][45:90] for p in red]).ravel() * 1e3
         ax.plot(Dt, Dh, ".", color=color, ms=ms, alpha=0.5, label=f"{label}: slope {Dh @ Dt / (Dt @ Dt):.2f}")
     lim = float(np.abs(Dt).max()) * 1.05
     ax.plot([-lim, lim], [-lim, lim], "-", color=INK, lw=0.6)
     ax.set_xlim(-lim, lim)
     ax.set_ylim(-1.6 * lim, 1.6 * lim)
-    ax.set_xlabel("true current D_ij (rad/s)")
+    ax.set_xlabel("true current $D_{ij}$ (rad/s)")
     ax.set_ylabel("learned current (rad/s)")
-    ax.legend(fontsize=6.5, loc="upper left")
-    ax.set_title("(c) currents, 48 redrawn truths", fontsize=9)
-    fig.suptitle("E29: the symmetric Hamiltonian from the neutral trajectories of the window (data: Kraft et al.)")
+    ax.legend(loc="upper left", markerscale=3)
+    ax.set_title("(c) currents, 48 truths")
     fig.tight_layout()
+    fig.suptitle("E29: the symmetric Hamiltonian from the neutral trajectories of the window (data: Kraft et al.)")
     return save_figure(fig, "e29_neutral_trajectory")
 
 

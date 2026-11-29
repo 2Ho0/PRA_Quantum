@@ -9,7 +9,7 @@ Both are compared with the BEQS Duhamel bound 2 t ||dH|| ||O||, which grows line
 
 import numpy as np
 
-from common import CAT, INK, MUTED, RESULTS, save_figure, base_model, neel, ops, random_perturbation, save_json, style
+from common import CAT, COL_W, INK, MUTED, RESULTS, save_figure, base_model, neel, ops, random_perturbation, save_json, style
 from qerr.bounds import beqs_bias_bound, forgetting_bound, opnorm, osc
 from qerr.lindblad import OpenModel, evolve, expect
 
@@ -53,26 +53,32 @@ def acceptance(out):
 
 def plot(out):
     plt = style()
-    fig, axes = plt.subplots(1, 3, figsize=(10.5, 3.3))
-    for ax, (name, r) in zip(axes[:2], out.items()):
-        positive = lambda y: np.where(y > 0, y, np.nan)
-        ax.semilogy(T, positive(r["beqs"]), color=CAT[1], ls=":", lw=1.8, label="BEQS bound  2t‖δH‖‖O‖")
-        ax.semilogy(T, positive(r["fb"]), color=CAT[0], ls="--", lw=1.8, label="Thm A  ∫‖[δH, O_u]‖du")
-        ax.semilogy(T, positive(r["delta"]), color=INK, lw=1.4, label="observed |Δ⟨O⟩|")
-        ax.set_ylim(1e-5, 10)
-        ax.set_title(name, fontsize=8.5)
-        ax.set_xlabel("time  t  [1/J0]")
-    axes[0].set_ylabel("error in ⟨Z2 Z3⟩")
-    axes[0].legend(fontsize=7.5, loc="lower right")
-    for (name, r), ls in zip(out.items(), ["-", "--"]):
-        axes[2].semilogy(T, np.maximum(r["osc"], 1e-12), color=INK, ls=ls, lw=1.4, label=name.split(":")[0])
-    axes[2].set_title("forgetting: osc(O_u), half the spectral spread of O_u", fontsize=8.5)
-    axes[2].set_xlabel("u  [1/J0]")
-    axes[2].legend(fontsize=7.5, loc="lower left")
-    axes[2].text(0.97, 0.80, "(a) keeps a conserved part:\nosc → const > 0", ha="right", va="top",
-                 transform=axes[2].transAxes, color=MUTED, fontsize=7.5)
-    fig.suptitle(f"E2  Heisenberg forgetting bound, N={N}, ‖δH‖={EPS} (all charges), γ_c = 0", fontsize=10, y=1.03)
-    fig.tight_layout()
+    fig, axes = plt.subplots(3, 1, figsize=(COL_W, 5.0), sharex=True)
+    positive = lambda y: np.where(y > 0, y, np.nan)
+    titles = ["(a) U(1)-conserving: dephasing $0.3J_0$", "(b) primitive: dephasing and emission $0.3J_0$"]
+    for ax, title, r in zip(axes[:2], titles, out.values()):
+        # styles shared with e6_symmetry.py and e15_coverage.py: Theorem 1 black solid, Duhamel bound black dashed (audit fix 2026-11-24);
+        # for O = Z2 Z3, osc(O) = ||O|| = 1, so the plotted Duhamel bound is 2 t ||dH|| osc(O)
+        ax.semilogy(T, positive(r["beqs"]), color=INK, ls="--", lw=1.0,
+                    label="Duhamel bound $2t\\|\\delta H\\|\\,$osc$(O)$")
+        ax.semilogy(T, positive(r["fb"]), color=INK, lw=1.3, label="Theorem 1")
+        ax.semilogy(T, positive(r["delta"]), color=CAT[2], lw=1.0, marker="o", ms=2.5, mfc="white", markevery=8,
+                    label="observed $|\\Delta\\langle O\\rangle|$")
+        ax.set_ylim(1e-6, 10)
+        ax.set_title(title)
+        ax.set_ylabel("error in $\\langle Z_2Z_3\\rangle$")
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=2, bbox_to_anchor=(0.5, 1.0))
+    for label, r, ls in zip(("(a) U(1)-conserving", "(b) primitive"), out.values(), ["-", "--"]):
+        axes[2].semilogy(T, np.maximum(r["osc"], 1e-12), color=INK, ls=ls, lw=1.1, label=label)
+    axes[2].set_title("(c) relaxation of the observable")
+    axes[2].set_ylabel("osc$(O_u)$")
+    axes[2].set_xlabel("$t$, $u$ ($1/J_0$)")
+    axes[2].legend(loc="lower left")
+    axes[2].text(0.97, 0.80, "(a) keeps a conserved part:\nosc $\\to$ const $> 0$", ha="right", va="top",
+                 transform=axes[2].transAxes, color=MUTED, fontsize=8)
+    fig.tight_layout(rect=(0, 0, 1, 0.945))
+    fig.suptitle(f"E2  Heisenberg forgetting bound, N={N}, ‖δH‖={EPS} (all charges), γ_c = 0", y=1.04)
     return save_figure(fig, "e2_forgetting")
 
 

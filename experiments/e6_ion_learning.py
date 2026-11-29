@@ -16,7 +16,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
-from common import CAT, MUTED, ORDINAL, RESULTS, ROOT, save_figure, save_json, style
+from common import CAT, MUTED, ORDINAL, RESULTS, ROOT, TEXT_W, save_figure, save_json, style
 from qerr.charge import protective_collective_rate
 from qerr.iondata import infer_bases, load_10ion, pauli_means, per_setting_means
 from qerr.learning import (Ansatz, fit, gamma_matrix, integral_system, learn, needed_strings, quadrature_defect,
@@ -221,60 +221,93 @@ def analyse(r, ans, obs):
     return d, db, acc
 
 
+PLOT_CACHE = RESULTS / "e6_ion_learning_plot.npz"
+
+
+def replot_inputs():
+    """Inputs of plot() without re-learning: theta and the bootstrap come from e6_ion_learning.npz. The data and the
+    predictions of the learned model are recomputed from the raw shots once and kept in PLOT_CACHE."""
+    z = np.load(RESULTS / "e6_ion_learning.npz")
+    ans, obs = ansatz(), observables()
+    if PLOT_CACHE.exists():
+        c = np.load(PLOT_CACHE)
+        r = {key: c[key] for key in ("times", "data", "sem", "pred_full")}
+    else:
+        times, s1 = load_10ion(RAW, "state1")
+        _, s2 = load_10ion(RAW, "state2")
+        stats = lambda s: (s[0].mean(axis=1).astype(float), s[0].std(axis=1, ddof=1) / np.sqrt(s.shape[2]))
+        (m1, e1), (m2, e2) = stats(s1), stats(s2)
+        bases, _ = infer_bases(m1, m2, e1, e2)
+        strings = sorted(set(obs) | set(needed_strings(obs, ans)))
+        series = series_from(per_setting_tables((s1, s2), bases, strings))
+        rho0s = [product_state(series, s) for s in (0, 1)]
+        mean1, sem1, _ = pauli_means(s1, bases, obs)
+        mean2, sem2, _ = pauli_means(s2, bases, obs)
+        with ProcessPoolExecutor(max_workers=2) as pool:
+            runs = list(pool.map(validation_run, [(z["theta"], rho0s[s], times) for s in (0, 1)]))
+        r = dict(times=times, data=np.stack([mean1, mean2]), sem=np.stack([sem1, sem2]), pred_full=np.stack(runs))
+        np.savez_compressed(PLOT_CACHE, **r)
+    d = derived(z["theta"], ans)
+    db = [derived(t, ans) for t in z["boot"]]
+    return r, d, db, obs
+
+
 def plot(r, d, db, obs):
     plt = style()
-    fig, axes = plt.subplots(1, 3, figsize=(12.6, 3.6), gridspec_kw={"width_ratios": [1.15, 1.0, 1.25]})
+    fig, axes = plt.subplots(1, 3, figsize=(TEXT_W, 2.5), gridspec_kw={"width_ratios": [1.15, 1.0, 1.25]})
     ax = axes[0]
     dist = np.array([j - i for i, j in PAIRS])
     up = np.triu_indices(N, 1)
     sdJ = np.std([x["J"][up] for x in db], axis=0, ddof=1)
-    ax.errorbar(dist, d["J"][up] * RAD_S, yerr=sdJ * RAD_S, fmt="o", ms=3, color=CAT[0], lw=0.8,
-                label="$J_{ij}$ (U(1)-symmetric)")
-    for key, col, lab in (("K", CAT[1], "$|(J^{xx}-J^{yy})/2|$ (charge ±2)"), ("L", CAT[2], "$|(J^{xy}+J^{yx})/2|$ (charge ±2)")):
+    ax.errorbar(dist, d["J"][up] * RAD_S, yerr=sdJ * RAD_S, fmt="o", ms=2.5, color=CAT[0], lw=0.7, label="$J_{ij}$")
+    for key, col, lab in (("K", CAT[1], "$|J^{xx}-J^{yy}|/2$"), ("L", CAT[2], "$|J^{xy}+J^{yx}|/2$")):
         sd = np.std([x[key][up] for x in db], axis=0, ddof=1)
         ax.errorbar(dist + (0.12 if key == "K" else 0.24), np.abs(d[key][up]) * RAD_S, yerr=sd * RAD_S, fmt="s",
-                    ms=2.5, color=col, lw=0.8, label=lab)
-    dd = np.linspace(1, N - 1, 50)
-    ax.plot(dd, d["J0_fit"] * RAD_S / dd ** d["alpha_fit"], color=CAT[0], lw=1.0,
-            label=f"fit {d['J0_fit'] * RAD_S:.0f}/d$^{{{d['alpha_fit']:.2f}}}$ rad/s")
-    ax.set_xlabel("ion distance  d = |i − j|")
-    ax.set_ylabel("coupling  [rad/s]")
-    ax.set_title("learned couplings (bootstrap 1σ)", fontsize=9)
-    ax.legend(fontsize=6.5, loc="upper right")
+                    ms=2, color=col, lw=0.7, label=lab)
+    # the power-law fit line is not drawn in the paper figure (2026-11-24): the text does not use it, and alpha_fit
+    # with its bootstrap sd stays in the result file
+    ax.set_xlabel("ion distance $d = |i-j|$")
+    ax.set_ylabel("coupling (rad/s)")
+    ax.set_title("(a) learned couplings")
+    ax.legend(loc="upper right")
     ax = axes[1]
     vmax = np.abs(d["Gamma"]).max() * RAD_S
     im = ax.imshow(d["Gamma"] * RAD_S, cmap="RdBu_r", vmin=-vmax, vmax=vmax)
     ax.set_xticks(range(N))
     ax.set_yticks(range(N))
-    ax.set_xticklabels(range(1, N + 1), fontsize=6.5)
-    ax.set_yticklabels(range(1, N + 1), fontsize=6.5)
+    ax.set_xticklabels(range(1, N + 1))
+    ax.set_yticklabels(range(1, N + 1))
     ax.grid(False)
-    ax.set_title(f"learned dephasing matrix Γ [rad/s];  collective γ_c = {d['gamma_c_struct'] * RAD_S:.0f} rad/s",
-                 fontsize=9)
+    ax.set_title("(b) dephasing matrix $\\Gamma$ (rad/s)")
     fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
     ax = axes[2]
     t = r["times"]
-    picks = [(1, ((4, "Y"),), "state 2: ⟨Y₅⟩"), (0, ((4, "Z"),), "state 1: ⟨Z₅⟩"), (1, ((4, "X"), (5, "X")), "state 2: ⟨X₅X₆⟩")]
+    picks = [(1, ((4, "Y"),), "state 2: $\\langle Y_5\\rangle$"), (0, ((4, "Z"),), "state 1: $\\langle Z_5\\rangle$"),
+             (1, ((4, "X"), (5, "X")), "state 2: $\\langle X_5X_6\\rangle$")]
     for (s, p, lab), col in zip(picks, CAT):
         k = obs.index(p)
-        ax.errorbar(t, r["data"][s, :, k], yerr=r["sem"][s, :, k], fmt="o", ms=3, color=col, lw=0.8, label=lab)
-        ax.plot(t, r["pred_full"][s, :, k], color=col, lw=1.2)
+        ax.errorbar(t, r["data"][s, :, k], yerr=r["sem"][s, :, k], fmt="o", ms=2.5, color=col, lw=0.7, label=lab)
+        ax.plot(t, r["pred_full"][s, :, k], color=col, lw=1.0)
     ax.axvspan(0, T_LEARN, color="#e4e3df", alpha=0.6, lw=0)
-    ax.text(0.1, 0.04, "learning\nwindow", transform=ax.get_xaxis_transform(), fontsize=7, color=MUTED)
-    ax.set_xlabel("time  [ms]")
-    ax.set_title("data (dots) vs learned model (lines)", fontsize=9)
-    ax.legend(fontsize=6.5, loc="upper right", ncol=1)
-    fig.suptitle("E6a  re-learning the BEQS 10-ion generator from the public raw shots", fontsize=10, y=1.03)
+    ax.set_xlabel("$t$ (ms)")
+    ax.set_title("(c) data and learned model")
+    ax.legend(loc="upper right")
     fig.tight_layout()
+    fig.suptitle("E6a  re-learning the BEQS 10-ion generator from the public raw shots")
     return save_figure(fig, "e6_ion_learning")
 
 
 if __name__ == "__main__":
+    import sys
+    if "--replot" in sys.argv:   # figure only, without re-learning (see replot_inputs)
+        print(plot(*replot_inputs()))
+        sys.exit(0)
     r, ans, obs = run()
     d, db, acc = analyse(r, ans, obs)
     np.savez_compressed(RESULTS / "e6_ion_learning.npz", theta=r["theta"], boot=r["boot"], thetas=r["thetas"],
                         h_terms=np.array([repr(p) for p in ans.h_terms]))
     save_json(RESULTS / "e6_ion_learning.json", {"acceptance": acc})
+    np.savez_compressed(PLOT_CACHE, times=r["times"], data=r["data"], sem=r["sem"], pred_full=r["pred_full"])
     print(plot(r, d, db, obs))
     for k, v in acc.items():
         print(f"{k}: {v}")

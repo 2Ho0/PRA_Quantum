@@ -10,11 +10,11 @@
         0.6014798242104317,
         1.6244962337889082
       ],
-      "Corollary A.1 (BEQS form) at 1.5 ms": 12.55857724567618,
+      "Corollary A.1 (BEQS form) at 1.5 ms": 6.27928862283809,
       "Theorem A integrand at u = 0, bootstrap median (1/ms)": 0.0629215403829713,
       "max |data - prediction| out of sample": 0.03528052434169336,
       "quadrature: max relative change from the 0.5 ms grid": 0.006647693657862761,
-      "osc(O)": 1.9999999999999998,
+      "2 osc(O) = lambda_max - lambda_min (trivial value)": 1.9999999999999998,
       "statistical band of the same observable (added after the run)": {
         "1.96 sd_boot at 1.5 / 5 / 10 ms, larger of the two initial states": [
           0.016953074200403824,
@@ -38,11 +38,11 @@
         2.8419455787554804,
         5.347949127401297
       ],
-      "Corollary A.1 (BEQS form) at 1.5 ms": 12.558577245676215,
+      "Corollary A.1 (BEQS form) at 1.5 ms": 6.2792886228381075,
       "Theorem A integrand at u = 0, bootstrap median (1/ms)": 0.28921879175398413,
       "max |data - prediction| out of sample": 0.21993945411648577,
       "quadrature: max relative change from the 0.5 ms grid": 0.015500415674564663,
-      "osc(O)": 2.000000000000002,
+      "2 osc(O) = lambda_max - lambda_min (trivial value)": 2.000000000000002,
       "statistical band of the same observable (added after the run)": {
         "1.96 sd_boot at 1.5 / 5 / 10 ms, larger of the two initial states": [
           0.03287782833488456,
@@ -66,11 +66,11 @@
         2.8588207673030515,
         5.396099499200296
       ],
-      "Corollary A.1 (BEQS form) at 1.5 ms": 12.55857724567618,
+      "Corollary A.1 (BEQS form) at 1.5 ms": 6.27928862283809,
       "Theorem A integrand at u = 0, bootstrap median (1/ms)": 0.2890747508264786,
       "max |data - prediction| out of sample": 0.18714112240290298,
       "quadrature: max relative change from the 0.5 ms grid": 0.01764837215629499,
-      "osc(O)": 1.9999999999999978,
+      "2 osc(O) = lambda_max - lambda_min (trivial value)": 1.9999999999999978,
       "statistical band of the same observable (added after the run)": {
         "1.96 sd_boot at 1.5 / 5 / 10 ms, larger of the two initial states": [
           0.01972023329704318,
@@ -94,11 +94,11 @@
         8.53810601438516,
         17.500135016778874
       ],
-      "Corollary A.1 (BEQS form) at 1.5 ms": 12.55857724567617,
+      "Corollary A.1 (BEQS form) at 1.5 ms": 6.279288622838085,
       "Theorem A integrand at u = 0, bootstrap median (1/ms)": 0.8710855796985164,
       "max |data - prediction| out of sample": 0.07412671520824615,
       "quadrature: max relative change from the 0.5 ms grid": 0.03379941839487831,
-      "osc(O)": 2.0,
+      "2 osc(O) = lambda_max - lambda_min (trivial value)": 2.0,
       "statistical band of the same observable (added after the run)": {
         "1.96 sd_boot at 1.5 / 5 / 10 ms, larger of the two initial states": [
           0.012987807106344267,
@@ -122,11 +122,11 @@
         11.815441542798899,
         23.186466960116313
       ],
-      "Corollary A.1 (BEQS form) at 1.5 ms": 12.55857724567615,
+      "Corollary A.1 (BEQS form) at 1.5 ms": 6.279288622838075,
       "Theorem A integrand at u = 0, bootstrap median (1/ms)": 1.6580218519419216,
       "max |data - prediction| out of sample": 0.12570480746182222,
       "quadrature: max relative change from the 0.5 ms grid": 0.017542551989641362,
-      "osc(O)": 2.0,
+      "2 osc(O) = lambda_max - lambda_min (trivial value)": 2.0,
       "statistical band of the same observable (added after the run)": {
         "1.96 sd_boot at 1.5 / 5 / 10 ms, larger of the two initial states": [
           0.024823660691011763,
@@ -150,11 +150,11 @@
         4.761605655052738,
         6.787943806261919
       ],
-      "Corollary A.1 (BEQS form) at 1.5 ms": 12.55857724567615,
+      "Corollary A.1 (BEQS form) at 1.5 ms": 6.279288622838075,
       "Theorem A integrand at u = 0, bootstrap median (1/ms)": 0.8377930246292051,
       "max |data - prediction| out of sample": 0.07297009988692355,
       "quadrature: max relative change from the 0.5 ms grid": 0.045722190420088675,
-      "osc(O)": 2.0,
+      "2 osc(O) = lambda_max - lambda_min (trivial value)": 2.0,
       "statistical band of the same observable (added after the run)": {
         "1.96 sd_boot at 1.5 / 5 / 10 ms, larger of the two initial states": [
           0.010718833200860945,

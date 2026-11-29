@@ -6,6 +6,10 @@ terms with the same pattern around the chain centre for every N:
   * pairing  Delta_{i,i+1}  (charge +-2, like XX-YY anisotropy)  -> Zeno-suppressed (Thm B3)
   * on-site  mu_i n_i       (charge 0, like z-field errors)      -> blind to gamma_c
 Observables at the centre: occupation n_c (charge 0) and pairing <c_c c_{c+1}> (charge -2).
+Rates: since n_i = (1 + sigma^z_i)/2, the jumps sqrt(g) n_i and sqrt(gamma_c) N give the dissipator of sigma^z dephasing
+with Gamma = diag(g/4) + (gamma_c/4) 11^T. The manuscript quotes rates in that convention (its Sec. II B), so the
+figure labels show gamma_c/4 (0, J/4, J), and the local rate is 0.0125 J there (2026-11-17, research note Q48). The
+parameters and JSON keys of this script keep the jump rates.
 """
 
 import os
@@ -13,7 +17,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
-from common import CAT, MUTED, ORDINAL, RESULTS, save_figure, save_json, style
+from common import CAT, MUTED, ORDINAL, RESULTS, TEXT_W, save_figure, save_json, style
 from qerr.fermions import evolve_covariance, occupation, pairing, product_covariance
 
 NS = [20, 50, 100, 200]
@@ -83,45 +87,83 @@ def analyse(raw):
     return res, acc
 
 
+PLOT_CACHE = RESULTS / "e5_free_fermion_plot.npz"
+
+
+def save_plot_data(res):
+    """Arrays of the figure, so that --replot redraws it without the simulations."""
+    np.savez_compressed(PLOT_CACHE, **{f"{N}|{gc:g}|{kind}|{key}": res[(N, gc, kind)][key] for N in NS
+                                       for gc in GAMMA_CS for kind in ("pairing", "on-site") for key in ("d_occ", "pair")})
+
+
+def load_plot_data():
+    z = np.load(PLOT_CACHE)
+    return {(N, gc, kind): {key: z[f"{N}|{gc:g}|{kind}|{key}"] for key in ("d_occ", "pair")} for N in NS
+            for gc in GAMMA_CS for kind in ("pairing", "on-site")}
+
+
+def paper_rate(g):
+    """A jump rate of this script in the convention of the manuscript (sigma^z dephasing): a quarter of it."""
+    return g / 4
+
+
+def gamma_text(g):
+    """gamma_c of this script as a multiple of J in the manuscript's convention: 0, J/4, J for 0, 1, 4."""
+    g = paper_rate(g)
+    return "0" if g == 0 else "J" if g == 1 else f"{g:g}J" if g > 1 else f"J/{1 / g:g}"
+
+
+def gamma_label(g):
+    return f"${gamma_text(g)}$" if g else "0"
+
+
 def plot(res):
+    from matplotlib.lines import Line2D
     plt = style()
-    fig, axes = plt.subplots(1, 3, figsize=(11, 3.4))
+    fig, axes = plt.subplots(1, 3, figsize=(TEXT_W, 2.3))
     pos = lambda y: np.where(y > 0, y, np.nan)
     ramp = [ORDINAL[0], ORDINAL[2], ORDINAL[3]]
     ax = axes[0]
     for gc, col in zip(GAMMA_CS, ramp):
-        ax.semilogy(T, pos(res[(100, gc, "pairing")]["d_occ"]), color=col, label=f"pairing (|q|=2), γ_c = {gc}")
-    ax.semilogy(T, pos(res[(100, 0.0, "on-site")]["d_occ"]), color=CAT[1], ls="--", label="on-site (q=0), any γ_c")
-    ax.set_title("error in centre occupation, N = 100", fontsize=9)
-    ax.set_xlabel("time  t  [1/J]")
-    ax.legend(fontsize=7, loc="lower right")
+        ax.semilogy(T, pos(res[(100, gc, "pairing")]["d_occ"]), color=col, lw=1.0)
+    ax.semilogy(T, pos(res[(100, 0.0, "on-site")]["d_occ"]), color=CAT[1], ls="--", lw=1.1)
+    ax.set_title("(a) error of $n_c$, $N = 100$")
+    ax.set_xlabel("$t$ ($1/J$)")
+    ax.legend(handles=[Line2D([], [], color=ramp[-1], lw=1.0, label="pairing, $|q| = 2$"),
+                       Line2D([], [], color=CAT[1], ls="--", lw=1.1, label="on-site, $q = 0$")], loc="lower right")
     ax = axes[1]
     for gc, col in zip(GAMMA_CS, ramp):
-        ax.loglog(NS, [res[(N, gc, "pairing")]["d_occ"][-1] for N in NS], "o-", color=col, ms=5, label=f"γ_c = {gc}")
-    ax.set_title("pairing imperfection: |Δn_c|(t=10) vs N", fontsize=9)
-    ax.set_xlabel("system size N  (N=20: boundary reflections)")
+        ax.loglog(NS, [res[(N, gc, "pairing")]["d_occ"][-1] for N in NS], "o-", color=col, label=gamma_label(gc))
+    ax.set_title("(b) pairing: $|\\Delta n_c|$ at $t = 10/J$")
+    ax.set_xlabel("system size $N$")
     ax.set_xticks(NS)
     ax.set_xticklabels([str(N) for N in NS])
     ax.minorticks_off()
-    ax.legend(fontsize=7, loc="center right", bbox_to_anchor=(1.0, 0.65))
-    ax.text(0.04, 0.68, "flat in N: error is local,\nsuppressed by γ_c", transform=ax.transAxes, va="center",
-            color=MUTED, fontsize=7.5)
+    ax.set_ylim(3e-4, 4e-2)
+    ax.text(0.04, 0.66, "flat in $N$: the error is local\nand suppressed by $\\gamma_c$", transform=ax.transAxes,
+            va="center", color=MUTED, fontsize=8)
     ax = axes[2]
     for gc, col in zip(GAMMA_CS, ramp):
-        ax.semilogy(T, pos(res[(100, gc, "pairing")]["pair"]), color=col, label=f"γ_c = {gc}")
-    ax.set_title("charged observable |⟨c_c c_c+1⟩| (ideal: 0), N = 100", fontsize=9)
-    ax.set_xlabel("time  t  [1/J]")
+        ax.semilogy(T, pos(res[(100, gc, "pairing")]["pair"]), color=col, lw=1.0, label=gamma_label(gc))
+    ax.set_title("(c) charged observable, $N = 100$")
+    ax.set_ylabel("$|\\langle c_c c_{c+1}\\rangle|$")
+    ax.set_xlabel("$t$ ($1/J$)")
     ax.set_ylim(top=0.2)
-    ax.legend(fontsize=7, loc="upper right", ncol=3)
-    fig.suptitle(f"E5  free fermions with number dephasing, local rate {GAMMA_LOC}, imperfection size {EPS}",
-                 fontsize=10, y=1.03)
+    ax.legend(title="$\\gamma_c$", loc="upper right", ncol=3, columnspacing=0.8)
     fig.tight_layout()
+    fig.suptitle(f"E5  free fermions with number dephasing, local rate {paper_rate(GAMMA_LOC):g}J (manuscript "
+                 f"convention), imperfection size {EPS}")
     return save_figure(fig, "e5_free_fermion")
 
 
 if __name__ == "__main__":
+    import sys
+    if "--replot" in sys.argv:   # figure only, from the arrays saved by the last full run
+        print(plot(load_plot_data()))
+        sys.exit(0)
     res, acc = analyse(run())
     save_json(RESULTS / "e5_free_fermion.json", {"acceptance": acc})
+    save_plot_data(res)
     print(plot(res))
     for k, v in acc.items():
         print(f"{k}: {v}")

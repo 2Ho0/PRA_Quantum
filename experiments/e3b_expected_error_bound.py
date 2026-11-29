@@ -7,11 +7,12 @@ results/e3_mean_shift.npz for the observed ensemble-mean shift.
 """
 
 import os
+import sys
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
-from common import CAT, INK, ORDINAL, RESULTS, save_figure, triangle_integral, base_model, ops, save_json, style
+from common import COL_W, INK, ORDINAL, RESULTS, save_figure, triangle_integral, base_model, ops, save_json, style
 from qerr.bounds import beqs_expected_bound
 from qerr.lindblad import evolve
 from qerr.models import charge_basis_terms
@@ -77,31 +78,59 @@ def acceptance(res, M):
     return acc
 
 
+PLOT_CACHE = RESULTS / "e3b_expected_error_bound_plot.npz"
+
+
+def save_plot_data(res, M):
+    """Arrays of the figure, so that --replot redraws it without the integral tables."""
+    np.savez_compressed(PLOT_CACHE, M=M, **{f"{gc:g}|{key}": res[gc][key] for gc in GAMMA_CS
+                                           for key in ("A2_sym", "A2_ch", "observed")})
+
+
+def load_plot_data():
+    z = np.load(PLOT_CACHE)
+    res = {gc: {key: z[f"{gc:g}|{key}"] for key in ("A2_sym", "A2_ch", "observed")} for gc in GAMMA_CS}
+    return res, int(z["M"])
+
+
+def gamma_label(g):
+    return "$\\gamma_c = J_0$" if g == 1 else f"$\\gamma_c = {g:g}J_0$"
+
+
 def plot(res, M):
+    from matplotlib.lines import Line2D
     plt = style()
-    fig, ax = plt.subplots(figsize=(6.2, 3.8))
+    fig, ax = plt.subplots(figsize=(COL_W, 2.6))
     pos = lambda y: np.where(y > 0, y, np.nan)
-    ax.semilogy(GRID, pos(beqs_expected_bound(GRID, SIGMA, M)), color=INK, ls=":", lw=1.4,
-                label=f"BEQS Eq.(12), M = {M}")
-    for gc, col in zip(GAMMA_CS, [ORDINAL[1], ORDINAL[3]]):
-        ax.semilogy(GRID, pos(res[gc]["A2_sym"] + res[gc]["A2_ch"]), color=col, ls="--",
-                    label=f"Thm A2 leading term, γ_c = {gc}")
-        ax.semilogy(GRID, pos(res[gc]["observed"]), color=col, label=f"observed |E⟨O′⟩ − ⟨O⟩|, γ_c = {gc}")
-    ax.semilogy(GRID, pos(res[0.1]["A2_ch"]), color=CAT[2], lw=1.2, ls="-.", label="A2 charged part, γ_c = 0.1")
-    ax.semilogy(GRID, pos(res[1.0]["A2_ch"]), color=CAT[2], lw=1.2, ls=(0, (1, 1)), label="A2 charged part, γ_c = 1.0")
-    ax.set_xlabel("time  t  [1/J0]")
-    ax.set_ylabel("expected error in ⟨Z2 Z3⟩")
-    ax.set_ylim(1e-6, 10)
-    ax.legend(fontsize=6.8, loc="lower right", ncol=1)
-    ax.set_title(f"E3b  Theorem A2 vs BEQS Eq.(12), N={N}, σ={SIGMA}, 99 terms", fontsize=9.5)
+    ax.semilogy(GRID, pos(beqs_expected_bound(GRID, SIGMA, M)), color=INK, ls=":", lw=1.4)
+    cols = [ORDINAL[1], ORDINAL[3]]
+    for gc, col in zip(GAMMA_CS, cols):
+        ax.semilogy(GRID, pos(res[gc]["A2_sym"] + res[gc]["A2_ch"]), color=col, ls="--")
+        ax.semilogy(GRID, pos(res[gc]["A2_ch"]), color=col, ls="-.", lw=1.0)
+        ax.semilogy(GRID, pos(res[gc]["observed"]), color=col)
+    ax.set_xlabel("$t$ ($1/J_0$)")
+    ax.set_ylabel("expected error in $\\langle Z_2Z_3\\rangle$")
+    ax.set_ylim(1e-7, 10)
+    styles = [Line2D([], [], color=INK, ls=":", lw=1.4, label="Gaussian bound (Kraft et al.)"),
+              Line2D([], [], color=INK, ls="--", label="ensemble bound, leading term"),
+              Line2D([], [], color=INK, ls="-.", lw=1.0, label="its charged part"),
+              Line2D([], [], color=INK, label="observed bias")]
+    ax.add_artist(ax.legend(handles=styles, loc="lower right"))
+    ax.legend(handles=[Line2D([], [], color=c, label=gamma_label(g)) for g, c in zip(GAMMA_CS, cols)],
+              loc="upper left")
     fig.tight_layout()
+    fig.suptitle(f"E3b  Theorem A2 vs BEQS Eq.(12), N={N}, sigma={SIGMA}, {M} terms")
     return save_figure(fig, "e3b_expected_error_bound")
 
 
 if __name__ == "__main__":
+    if "--replot" in sys.argv:   # figure only, from the arrays saved by the last full run
+        print(plot(*load_plot_data()))
+        sys.exit(0)
     res, M = run()
     acc = acceptance(res, M)
     save_json(RESULTS / "e3b_expected_error_bound.json", {"acceptance": acc})
+    save_plot_data(res, M)
     print(plot(res, M))
     for k, v in acc.items():
         print(f"{k}: {v}")

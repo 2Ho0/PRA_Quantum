@@ -17,7 +17,10 @@ varying kappa in III changes the flip rate too, and the resulting kappa^3 cross 
 kappa^2 term at large gamma_c.
 Bound for III (Theorem B6, global form):
   |Delta(t)| <= int_0^t ||V_0^dag(O_u)|| du + 4 kappa^2 N^2 osc(O) phi(8 gamma_c, t),
-with O_u the reference Heisenberg evolution, ||V_ch||_{1->1} <= 2 kappa N and nu_{+-2} <= kappa N.
+with O_u the reference Heisenberg evolution, ||V_ch||_{1->1} <= 2 kappa N and nu_{+2}, nu_{-2} <= kappa N each.
+Labels (2026-11-17, research note Q48): the manuscript reserves class III for the charged remainder V_{+-2}, so the
+figure shows X dephasing as "II + III" and the remainder as "III"; the keys of this script keep "III" for X dephasing.
+The magnetization M of the code is the eigenvalue of S^z, and the figure writes S^z.
 """
 
 import sys
@@ -25,7 +28,7 @@ import sys
 import numpy as np
 from scipy.integrate import cumulative_trapezoid
 
-from common import CAT, MUTED, ORDINAL, RESULTS, base_model, neel, save_figure, save_json, style
+from common import CAT, MUTED, ORDINAL, RESULTS, TEXT_W, base_model, neel, save_figure, save_json, style
 from qerr import spins
 from qerr.bounds import _phi, osc
 from qerr.charge import superop_charge_part, superop_charges
@@ -163,56 +166,60 @@ def analyse(out):
 
 def plot(out):
     plt = style()
-    fig, axes = plt.subplots(1, 3, figsize=(12.6, 3.5))
+    fig, axes = plt.subplots(1, 3, figsize=(TEXT_W, 2.4))
     k1, k2 = KAPPAS
     gc = 1.0
     i10 = int(np.argmin(np.abs(T - T_CHECK)))
-    names = {"I": "I  charged Hamiltonian (κΣXⱼ)", "II": "II  covariant flips (σ±)", "III": "III  X dephasing"}
+    names = {"I": "transverse field", "II": "symmetric flips", "III": "$x$ dephasing"}
+    short = {"I": "field", "II": "flips", "III": "$x$ deph."}
     ax = axes[0]
     for cls, col, ls in zip(CLASSES, CAT, ("-", "-", (0, (4, 3)))):
         ax.semilogy(T[1:], np.abs(out[(gc, cls, k2)]["leakage"][1:]), color=col, ls=ls, label=names[cls])
     sym, ch = out[(gc, "bound")][("leakage", k2)]
-    ax.semilogy(T[1:], (sym + ch)[1:], color=MUTED, ls="--", lw=1.0, label="Theorem B6 bound for III")
-    ax.text(0.97, 0.62, "II and III coincide exactly", transform=ax.transAxes, ha="right", fontsize=7, color=MUTED)
-    ax.set_xlabel("time  t  [1/J₀]")
-    ax.set_title(f"leakage P(M ≠ 0), κ = {k2:g}, γ_c = {gc:g}", fontsize=9)
-    ax.legend(fontsize=6.5, loc="lower right")
+    ax.semilogy(T[1:], (sym + ch)[1:], color=MUTED, ls="--", lw=1.0, label="Theorem 6 bound")
+    ax.set_ylim(1e-9, 3)
+    ax.text(0.97, 0.75, "flips and $x$ dephasing\ncoincide", transform=ax.transAxes, ha="right", va="top", fontsize=8,
+            color=MUTED)
+    ax.set_xlabel("$t$ ($1/J_0$)")
+    ax.set_title("(a) leakage $P(S^z \\neq 0)$")
+    ax.legend(loc="lower right")
     ax = axes[1]
     pos = [g for g in GAMMA_CS if g > 0]
     for cls, col, mk in zip(CLASSES, CAT, "os^"):
-        ax.loglog(pos, [abs(out[(g, cls, k2)]["leakage"][i10]) for g in pos], marker=mk, ms=4, color=col,
-                  label=f"{names[cls].split('  ')[0]}: leakage")
+        ax.loglog(pos, [abs(out[(g, cls, k2)]["leakage"][i10]) for g in pos], marker=mk, color=col,
+                  label=short[cls])
     ax.loglog(pos, [abs(out[(g, "III", k2)]["m_s"][i10] - out[(g, "II", k2)]["m_s"][i10]) for g in pos],
-              marker="^", ms=4, color=CAT[2], ls=":", mfc="white", label="III − II: staggered magnetization")
+              marker="^", color=CAT[2], ls=":", mfc="white", label="remainder ($m_s$)")
     ax.set_xticks(pos)
     ax.set_xticklabels([f"{g:g}" for g in pos])
     ax.minorticks_off()
-    ax.set_xlabel("collective dephasing  γ_c")
-    ax.set_title(f"t = {T_CHECK:g}: only the charged parts feel γ_c", fontsize=9)
-    ax.legend(fontsize=6.5, loc="upper center", bbox_to_anchor=(0.5, 0.86), ncol=2)
+    ax.set_xlabel("$\\gamma_c$ ($J_0$)")
+    ax.set_title(f"(b) $t = {T_CHECK:g}/J_0$")
+    ax.set_ylim(1e-11, 0.2)
+    ax.legend(loc="lower left", ncol=2)
     ax = axes[2]
-    series = [("I (leakage)", [out[(g, "I", k2)]["leakage"][i10] / out[(g, "I", k1)]["leakage"][i10] for g in GAMMA_CS],
+    series = [(short["I"], [out[(g, "I", k2)]["leakage"][i10] / out[(g, "I", k1)]["leakage"][i10] for g in GAMMA_CS],
                CAT[0], "o", None),
-              ("II (leakage)", [out[(g, "II", k2)]["leakage"][i10] / out[(g, "II", k1)]["leakage"][i10]
-                                for g in GAMMA_CS], CAT[1], "s", None),
-              ("III (leakage)", [out[(g, "III", k2)]["leakage"][i10] / out[(g, "III", k1)]["leakage"][i10]
-                                 for g in GAMMA_CS], CAT[2], "^", None),
-              ("charged part of III, fixed flips (m_s)", [(out[(g, "III", k2)]["m_s"][i10] - out[(g, "II", k2)]["m_s"][i10])
-                                             / (out[(g, "IIIh", k2)]["m_s"][i10] - out[(g, "II", k2)]["m_s"][i10])
-                                             for g in GAMMA_CS], CAT[2], "^", "white")]
+              (short["II"], [out[(g, "II", k2)]["leakage"][i10] / out[(g, "II", k1)]["leakage"][i10] for g in GAMMA_CS],
+               CAT[1], "s", None),
+              (short["III"], [out[(g, "III", k2)]["leakage"][i10] / out[(g, "III", k1)]["leakage"][i10] for g in GAMMA_CS],
+               CAT[2], "^", None),
+              ("remainder ($m_s$)", [(out[(g, "III", k2)]["m_s"][i10] - out[(g, "II", k2)]["m_s"][i10])
+                                        / (out[(g, "IIIh", k2)]["m_s"][i10] - out[(g, "II", k2)]["m_s"][i10])
+                                        for g in GAMMA_CS], CAT[2], "^", "white")]
     for u, (label, r, col, mk, mfc) in enumerate(series):
-        ax.plot(np.arange(len(r)) + (u - 1.5) * 0.12, r, mk, ms=4.5, color=col, mfc=mfc or col, lw=0, label=label)
+        ax.plot(np.arange(len(r)) + (u - 1.5) * 0.12, r, mk, color=col, mfc=mfc or col, lw=0, label=label)
     for level in (2, 4):
-        ax.axhline(level, color=MUTED, lw=0.7, ls="--")
+        ax.axhline(level, color=MUTED, lw=0.6, ls="--")
     ax.set_xticks(range(len(GAMMA_CS)))
     ax.set_xticklabels([f"{g:g}" for g in GAMMA_CS])
     ax.set_ylim(1.5, 4.5)
-    ax.set_xlabel("γ_c")
-    ax.set_ylabel("Δ(2κ) / Δ(κ)")
-    ax.set_title("order of the response: 2 = first, 4 = second", fontsize=9)
-    ax.legend(fontsize=6.5, ncol=2, loc="center right")
-    fig.suptitle("E8  weak vs strong U(1) symmetry: three classes of imperfection (N = 6)", fontsize=10, y=1.03)
+    ax.set_xlabel("$\\gamma_c$ ($J_0$)")
+    ax.set_ylabel("$\\Delta(2\\kappa)/\\Delta(\\kappa)$")
+    ax.set_title("(c) order of the response")
+    ax.legend(ncol=2, loc="center")
     fig.tight_layout()
+    fig.suptitle("E8  weak vs strong U(1) symmetry: three classes of imperfection (N = 6)")
     return save_figure(fig, "e8_symmetry_classes")
 
 

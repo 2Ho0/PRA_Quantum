@@ -9,7 +9,7 @@ emission estimate (mu ~ 2 rad/s, error bar of the same size), with time in secon
 import numpy as np
 from scipy import integrate, stats
 
-from common import CAT, INK, MUTED, RESULTS, save_figure, save_json, style
+from common import CAT, COL_W, INK, MUTED, RESULTS, save_figure, save_json, style
 
 MU, S = 2.0, 2.0
 T = np.linspace(0.0, 2.0, 201)
@@ -42,20 +42,22 @@ def run():
 
 def plot(res):
     plt = style()
-    fig, ax = plt.subplots(figsize=(5.2, 3.4))
-    ax.semilogy(T, gaussian_mean(T), color=CAT[1], label="Gaussian rate: exp(−μt + s²t²/2)")
+    fig, ax = plt.subplots(figsize=(COL_W, 2.4))
+    ax.semilogy(T, gaussian_mean(T), color=CAT[1], label="Gaussian rate: $e^{-\\mu t+s^2t^2/2}$")
     t_mc, mc = res["mc"]
-    ax.semilogy(t_mc[::10], mc[::10], "o", color=CAT[1], ms=4, mfc="white", label="Gaussian rate, Monte Carlo")
-    ax.semilogy(T, res["ln"], color=CAT[0], ls="--", label="log-normal rate (same mean, sd)")
-    ax.axhline(1.0, color=INK, lw=0.9)
-    ax.axvline(res["acc"]["t* = 2 mu / s^2"], color=MUTED, lw=0.8, ls=":")
-    ax.text(res["acc"]["t* = 2 mu / s^2"] * 1.03, 30, "t* = 2μ/s²", color=MUTED, fontsize=8)
-    ax.text(1.98, 1.25, "physical maximum p(0) = 1", color=INK, fontsize=7.5, ha="right")
-    ax.set_xlabel("time  t  [s]   (μ = 2 rad/s, s = 2 rad/s)")
-    ax.set_ylabel("ensemble mean of excited population")
-    ax.legend(fontsize=7.5, loc="upper left")
-    ax.set_title("E4  Gaussian rate uncertainty is unphysical at long times", fontsize=9.5)
+    ax.semilogy(t_mc[::10], mc[::10], "o", color=CAT[1], ms=3.5, mfc="white", label="Gaussian rate, Monte Carlo")
+    ax.semilogy(T, res["ln"], color=CAT[0], ls="--", label="log-normal rate, same mean and sd")
+    ax.axhline(1.0, color=INK, lw=0.8)
+    t_star = res["acc"]["t* = 2 mu / s^2"]
+    ax.vlines(t_star, 0.08, 1.0, color=MUTED, lw=0.7, ls=":")
+    ax.text(t_star * 1.03, 0.11, "$t^* = 2\\mu/s^2$", color=MUTED, fontsize=8)
+    ax.text(1.98, 0.85, "physical maximum\n$p(0) = 1$", color=INK, fontsize=8, ha="right", va="top")
+    ax.set_ylim(0.08, 80)
+    ax.set_xlabel("$t$ (s);  $\\mu = s = 2$ rad/s")
+    ax.set_ylabel("mean excited population")
+    ax.legend(loc="upper left")
     fig.tight_layout()
+    fig.suptitle("E4  Gaussian rate uncertainty is unphysical at long times")
     return save_figure(fig, "e4_cp_pathology")
 
 

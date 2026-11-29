@@ -7,8 +7,8 @@ probed with observables of charge 0, |q| = 1 and |q| = 2.
 
 import numpy as np
 
-from common import (CAT, MUTED, ORDINAL, RESULTS, save_figure, base_model, charge_norms, neel, ops,
-                    random_perturbation, save_json, style)
+from common import (CAT, MUTED, ORDINAL, RESULTS, TEXT_W, save_figure, base_model, charge_norms, charge_pair_norms,
+                    neel, ops, random_perturbation, save_json, style)
 from qerr.bounds import charged_observable_bound, forgetting_bound, opnorm, osc, zeno_bound
 from qerr.charge import protective_collective_rate
 from qerr.lindblad import OpenModel, evolve, expect
@@ -56,7 +56,9 @@ def run():
                             bounds["Thm B2"] = sum(charged_observable_bound(T, opnorm(dH), g_star, q, nq)
                                                    for q, nq in On.items())
                         elif p != "P0 (|q|=0)":
-                            bounds["Thm B3"] = zeno_bound(T, opnorm(dH), charge_norms(N, dH), g_star, osc(O))
+                            # grouped form 4 ||dH|| osc(O) sum_{p>0} ||dH_{+-p}|| phi(2 gamma_c p^2, t) (2026-11-17,
+                            # research note Q48); before, charge_norms gave the weaker sum over q of ||dH_q||
+                            bounds["Thm B3"] = zeno_bound(T, opnorm(dH), charge_pair_norms(N, dH), g_star, osc(O))
                         rec["bounds"] = bounds
                         tightest = np.min(np.vstack(list(bounds.values())), axis=0)
                         if np.any(delta > tightest + 1e-9):
@@ -96,9 +98,55 @@ def metrics(data, flags):
     return out
 
 
+BOUND_NAMES = {"Thm A": "Theorem 1", "Thm B2": "Theorem 3", "Thm B3": "Theorem 4"}  # numbering of the manuscript
+PLOT_CACHE = RESULTS / "e1_charge_anatomy_plot.npz"
+
+
+def bound_of(bounds):
+    return "Thm B3" if "Thm B3" in bounds else "Thm B2" if "Thm B2" in bounds else "Thm A"
+
+
+def save_plot_data(data):
+    """Arrays of the figure, so that --replot redraws it without the simulations."""
+    arrays = {}
+    for o in OBSERVABLES:
+        for p in PERTURBATIONS:
+            if not reachable(OBSERVABLES[o][1], p):
+                continue
+            for gc in GAMMA_CS:
+                arrays[f"{gc:g}|{p}|{o}"] = data[(gc, p, EPS[1], o)]["delta"]
+            bounds = data[(GAMMA_CS[-1], p, EPS[1], o)]["bounds"]
+            arrays[f"bound|{p}|{o}"] = bounds[bound_of(bounds)]
+            arrays[f"name|{p}|{o}"] = np.array(bound_of(bounds))
+    np.savez_compressed(PLOT_CACHE, **arrays)
+
+
+def load_plot_data():
+    z = np.load(PLOT_CACHE)
+    data = {}
+    for o in OBSERVABLES:
+        for p in PERTURBATIONS:
+            if not reachable(OBSERVABLES[o][1], p):
+                continue
+            for gc in GAMMA_CS:
+                data[(gc, p, EPS[1], o)] = {"delta": z[f"{gc:g}|{p}|{o}"]}
+            data[(GAMMA_CS[-1], p, EPS[1], o)]["bounds"] = {str(z[f"name|{p}|{o}"]): z[f"bound|{p}|{o}"]}
+    return data
+
+
+def gamma_label(g):
+    return "$\\gamma_c = 0$" if g == 0 else f"$\\gamma_c = {g:g}J_0$"
+
+
+def row_label(o):
+    """Row name in the figure, e.g. "O1 (|q|=1)". The full names do not fit the printed height; the caption of the
+    manuscript defines O0-O2."""
+    return f"{o.split(' = ')[0]} {o[o.rindex('('):]}"
+
+
 def plot(data):
     plt = style()
-    fig, axes = plt.subplots(3, 3, figsize=(9.5, 8.2), sharex=True)
+    fig, axes = plt.subplots(3, 3, figsize=(TEXT_W, 4.9), sharex=True)
     for r, o in enumerate(OBSERVABLES):
         for c, p in enumerate(PERTURBATIONS):
             ax = axes[r, c]
@@ -110,35 +158,37 @@ def plot(data):
                 for gc, col in zip(GAMMA_CS, ORDINAL):
                     d = data[(gc, p, EPS[1], o)]["delta"].copy()
                     d[d <= 0] = np.nan
-                    ax.semilogy(T, d, color=col, label=f"$\\gamma_c$ = {gc}")
+                    ax.semilogy(T, d, color=col, lw=1.0, label=gamma_label(gc))
                 bounds = data[(GAMMA_CS[-1], p, EPS[1], o)]["bounds"]
-                name = "Thm B3" if "Thm B3" in bounds else "Thm B2" if "Thm B2" in bounds else "Thm A"
+                name = bound_of(bounds)
                 b = bounds[name].copy()
                 b[b <= 0] = np.nan
-                ax.semilogy(T, b, color=ORDINAL[-1], ls="--", lw=1.2,
-                            label=f"proven bound ($\\gamma_c$ = {GAMMA_CS[-1]})")
-                ax.text(0.98, 0.04, f"bound: {name}", ha="right", va="bottom", transform=ax.transAxes,
-                        color=MUTED, fontsize=7.5)
-                if OBSERVABLES[o][1] == 0 and p.startswith("P0"):
-                    ax.text(0.30, 0.72, "all $\\gamma_c$ coincide: collective noise\nacts trivially on charge-0 sector",
-                            ha="left", va="center", transform=ax.transAxes, color=MUTED, fontsize=7.5)
+                ax.semilogy(T, b, color=ORDINAL[-1], ls="--", lw=1.1,
+                            label=f"proven bound, {gamma_label(GAMMA_CS[-1])}")
+                ax.text(0.98, 0.04, f"bound: {BOUND_NAMES[name]}", ha="right", va="bottom", transform=ax.transAxes,
+                        color=MUTED, fontsize=8)
             if r == 0:
                 ax.set_title(f"imperfection {p}")
             if c == 0:
-                ax.set_ylabel(f"|Δ⟨O⟩|   {o}", fontsize=8)
+                ax.set_ylabel(f"{row_label(o)}\n$|\\Delta\\langle O\\rangle|$")
             if r == 2:
-                ax.set_xlabel("time  t  [1/J0]")
+                ax.set_xlabel("$t$ ($1/J_0$)")
     handles, labels = axes[0, 1].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper center", ncol=5, fontsize=8, bbox_to_anchor=(0.5, 1.0))
-    fig.suptitle(f"E1  error anatomy, N={N}, ‖δH‖ = {EPS[1]}, Néel state", y=1.04, fontsize=10)
-    fig.tight_layout()
+    fig.legend(handles, labels, loc="upper center", ncol=5, bbox_to_anchor=(0.5, 1.0))
+    fig.tight_layout(rect=(0, 0, 1, 0.965))
+    fig.suptitle(f"E1  error anatomy, N={N}, ‖δH‖ = {EPS[1]}, Néel state", y=1.05)
     return save_figure(fig, "e1_charge_anatomy")
 
 
 if __name__ == "__main__":
+    import sys
+    if "--replot" in sys.argv:   # figure only, from the arrays saved by the last full run
+        print(plot(load_plot_data()))
+        sys.exit(0)
     data, flags = run()
     m = metrics(data, flags)
     save_json(RESULTS / "e1_charge_anatomy.json", m)
+    save_plot_data(data)
     print(plot(data))
     for k, v in m["acceptance"].items():
         print(f"{k}: {v}")

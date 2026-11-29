@@ -7,17 +7,19 @@ rate 2 gamma_c, so
   certificate(t) = int_{a+b<=t} e^{-2 gamma_c b} || [dH, e^{b L0^dag}(i[dH, O_a])] || da db      (Thm B3')
   global(t)      = 4 ||dH||^2 osc(n_c) phi(2 gamma_c, t)                                       (B3, +-2 grouped)
 L0 is the reference generator without collective dephasing, so one integrand table per N serves every gamma_c.
+The figure labels give gamma_c in the convention of the manuscript, a quarter of the jump rate used here (see E5).
 All operators are quadratic, so commutators and norms are exact (qerr.quadratic).
 """
 
 import os
+import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
-from common import CAT, MUTED, ORDINAL, RESULTS, save_figure, save_json, style, triangle_integral
-from e5_free_fermion import EPS, GAMMA_LOC, couplings, simulate
+from common import CAT, MUTED, ORDINAL, RESULTS, TEXT_W, save_figure, save_json, style, triangle_integral
+from e5_free_fermion import EPS, GAMMA_LOC, couplings, gamma_text, simulate
 from qerr.bounds import _phi
 from qerr.quadratic import bdg_operator, bdg_to_majorana, heisenberg_evolve, number_operator, quad_norm
 
@@ -104,40 +106,65 @@ def analyse(tables, traj):
     return t, out, acc
 
 
+PLOT_CACHE = RESULTS / "e7_local_zeno_plot.npz"
+
+
+def save_plot_data(t, out):
+    """Arrays of the figure, so that --replot redraws it without the integrand tables (about an hour)."""
+    np.savez_compressed(PLOT_CACHE, t=t, **{f"{N}|{gc:g}|{key}": out[(N, gc)][key]
+                                           for N in NS for gc in GAMMA_CS for key in ("cert", "obs", "global")})
+
+
+def load_plot_data():
+    z = np.load(PLOT_CACHE)
+    out = {(N, gc): {key: z[f"{N}|{gc:g}|{key}"] for key in ("cert", "obs", "global")} for N in NS for gc in GAMMA_CS}
+    return z["t"], out
+
+
+def gamma_label(g):
+    return f"$\\gamma_c = {gamma_text(g)}$"
+
+
 def plot(t, out):
     plt = style()
-    fig, axes = plt.subplots(1, 2, figsize=(9.2, 3.4))
+    fig, axes = plt.subplots(1, 2, figsize=(TEXT_W, 2.3))
     ax = axes[0]
     gc = 1.0
-    for key, col, mk, lab in (("global", CAT[1], "s", "global bound (Thm B3)"),
-                              ("cert", CAT[0], "o", "commutator-form certificate (Thm B3′)"),
-                              ("obs", CAT[2], "^", "observed |Δn_c|")):
-        ax.loglog(NS, [out[(N, gc)][key][-1] for N in NS], marker=mk, color=col, ms=5, label=lab)
+    for key, col, mk, lab in (("global", CAT[1], "s", "global bound (Theorem 4)"),
+                              ("cert", CAT[0], "o", "commutator bound"),
+                              ("obs", CAT[2], "^", "observed $|\\Delta n_c|$")):
+        ax.loglog(NS, [out[(N, gc)][key][-1] for N in NS], marker=mk, color=col, label=lab)
     ax.set_xticks(NS)
     ax.set_xticklabels([str(N) for N in NS])
     ax.minorticks_off()
-    ax.set_xlabel("system size N")
-    ax.set_title(f"error and bounds at t = {T_MAX:g}, γ_c = {gc:g}", fontsize=9)
-    ax.legend(fontsize=7, loc="center right")
-    ax.text(0.04, 0.93, "global bound ∝ N²; certificate and error flat", transform=ax.transAxes,
-            color=MUTED, fontsize=7.5, va="top")
+    ax.set_xlabel("system size $N$")
+    ax.set_title(f"(d) bounds and error at $t = {T_MAX:g}/J$, $\\gamma_c = {gamma_text(gc)}$")
+    ax.set_ylim(5e-4, 1e3)
+    ax.legend(loc="center right", bbox_to_anchor=(1.0, 0.54))
+    ax.text(0.03, 0.95, "global bound $\\propto N^2$, the others flat", transform=ax.transAxes, color=MUTED,
+            fontsize=8, va="top")
     ax = axes[1]
     ramp = [ORDINAL[0], ORDINAL[2], ORDINAL[3]]
     for g, col in zip(GAMMA_CS, ramp):
         r = out[(100, g)]
-        ax.semilogy(t[1:], r["cert"][1:], color=col, label=f"γ_c = {g:g}")
-        ax.semilogy(t[1:], np.where(r["obs"][1:] > 0, r["obs"][1:], np.nan), color=col, ls="--")
-    ax.set_xlabel("time  t  [1/J]")
-    ax.set_title("N = 100: certificate (solid) above observed error (dashed)", fontsize=9)
-    ax.legend(fontsize=7, loc="lower right")
-    fig.suptitle("E7  local Zeno bound: free fermions with number dephasing, pairing imperfection", fontsize=10, y=1.03)
+        ax.semilogy(t[1:], r["cert"][1:], color=col, label=gamma_label(g))
+        ax.semilogy(t[1:], np.where(r["obs"][1:] > 0, r["obs"][1:], np.nan), color=col, ls="--", lw=1.0)
+    ax.set_xlabel("$t$ ($1/J$)")
+    ax.set_title("(e) $N = 100$: bound (solid) and error (dashed)")
+    ax.set_ylim(1e-7, 2)
+    ax.legend(loc="lower center", ncol=3)
     fig.tight_layout()
+    fig.suptitle("E7  local Zeno bound: free fermions with number dephasing, pairing imperfection")
     return save_figure(fig, "e7_local_zeno")
 
 
 if __name__ == "__main__":
+    if "--replot" in sys.argv:   # figure only, from the arrays saved by the last full run
+        print(plot(*load_plot_data()))
+        sys.exit(0)
     t, out, acc = analyse(*run())
     save_json(RESULTS / "e7_local_zeno.json", {"acceptance": acc})
+    save_plot_data(t, out)
     print(plot(t, out))
     for k, v in acc.items():
         print(f"{k}: {v}")

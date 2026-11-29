@@ -16,7 +16,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import scipy.sparse as sp
 
-from common import CAT, MUTED, ORDINAL, RESULTS, ROOT, save_figure, save_json, style, triangle_integral
+from common import CAT, INK, MUTED, ORDINAL, RESULTS, ROOT, TEXT_W, save_figure, save_json, style, triangle_integral
 from e6_ion_learning import N, PAIRS, RAD_S, ansatz, symmetrized
 from qerr.bounds import _phi
 from qerr.iondata import load_neel51
@@ -175,42 +175,48 @@ def first_order_budget():
 
 def plot(times, st, eb):
     plt = style()
-    fig, axes = plt.subplots(1, 3, figsize=(12.6, 3.5))
+    fig, axes = plt.subplots(1, 3, figsize=(TEXT_W, 2.8))
     ax = axes[0]
-    for key, col, lab in (("stag", CAT[0], "staggered magnetization (charge-0 observable)"),
-                          ("p_sector", CAT[1], "P(initial magnetization sector) / P at t = 0")):
+    for key, col, lab in (("stag", CAT[0], "staggered magnetization"), ("p_sector", CAT[1], "initial-sector population")):
         y, e = st[key]
         y0 = y[0] if key == "p_sector" else 1.0
-        ax.errorbar(times, y / y0, yerr=e / y0, fmt="o-", ms=3.5, lw=1.2, color=col, label=lab)
-    ax.set_ylim(-0.5, 1.2)
-    ax.set_xlabel("time  [ms]")
-    ax.set_title("51-ion Néel quench (BEQS data)", fontsize=9)
-    ax.legend(fontsize=6.8, loc="upper right")
+        ax.errorbar(times, y / y0, yerr=e / y0, fmt="o-", ms=3, lw=1.0, color=col, label=lab)
+    ax.set_ylim(-0.5, 1.6)
+    ax.set_xlabel("$t$ (ms)")
+    ax.set_title("(a) 51-ion Néel quench")
+    ax.legend(loc="upper right")
     ax = axes[1]
-    for key, col, lab in (("M", CAT[0], "⟨M⟩(t) − ⟨M⟩(0)"), ("varM", CAT[2], "Var M(t) − Var M(0)")):
+    # M of the code is the eigenvalue of S^z; the manuscript writes S^z (2026-11-17, research note Q48)
+    for key, col, lab in (("M", CAT[0], "$\\langle S^z\\rangle$"), ("varM", CAT[2], "Var $S^z$")):
         y, e = st[key]
-        ax.errorbar(times, y - y[0], yerr=e, fmt="o", ms=3.5, lw=1.0, color=col, label=lab)
+        ax.errorbar(times, y - y[0], yerr=e, fmt="o", ms=3, lw=0.8, color=col, label=lab)
     decay = 25.5 * times / TAU_D52_MS
-    ax.plot(times, -decay, color=MUTED, ls="--", lw=1.0, label="D₅/₂ decay alone (τ = 1.17 s): drift of ⟨M⟩")
-    ax.plot(times, decay, color=MUTED, ls=":", lw=1.2, label="D₅/₂ decay alone: Poisson growth of Var M")
-    ax.set_xlabel("time  [ms]")
-    ax.set_title("moments of the total magnetization M", fontsize=9)
-    ax.legend(fontsize=6.8, loc="upper left")
+    ax.plot(times, -decay, color=MUTED, ls="--", lw=1.0, label="decay: $\\langle S^z\\rangle$")
+    ax.plot(times, decay, color=MUTED, ls=":", lw=1.2, label="decay: Var $S^z$")
+    ax.set_ylim(-0.6, 3.0)
+    ax.set_xlabel("$t$ (ms)")
+    ax.set_ylabel("change since $t = 0$")
+    ax.set_title("(b) moments of $S^z$")
+    ax.legend(loc="upper left", ncol=2, columnspacing=0.8)
     ax = axes[2]
-    for key, col, lab, ls in (("beqs", CAT[1], "BEQS bias bound 2t‖k‖₁‖O‖", "-"),
-                              ("glob", ORDINAL[1], "global Zeno bound (Thm B3)", "-"),
-                              ("thmA", ORDINAL[2], "forgetting bound (Thm A)", "-"),
-                              ("cert", ORDINAL[3], "commutator-form certificate (Thm B3′)", "-"),
-                              ("actual", CAT[2], "actual error |Δ m_s|", "--")):
+    # styles shared with e2_forgetting.py and e15_coverage.py: Theorem 1 black solid, Duhamel bound black dashed (audit fix 2026-11-24)
+    for key, col, lab, ls, mk in (("beqs", INK, "Duhamel bound (Kraft et al.)", "--", None),
+                                  ("glob", CAT[1], "global bound (Theorem 4)", "-.", None),
+                                  ("thmA", INK, "Heisenberg-picture bound (Theorem 1)", "-", None),
+                                  ("cert", CAT[0], "commutator bound", "-", "s"),
+                                  ("actual", CAT[2], "actual error $|\\Delta m_s|$", "-", "o")):
         t = AB_GRID if key == "cert" else T_GRID
         y = eb[key]
-        ax.semilogy(t[1:], np.where(y[1:] > 0, y[1:], np.nan), color=col, ls=ls, label=lab)
-    ax.axhline(2.0, color=MUTED, lw=0.8, ls=":", label="trivial bound 2 osc(O)")
-    ax.set_xlabel("time  [ms]")
-    ax.set_title("learned 10-ion model, Néel quench: effect of U(1)-breaking terms", fontsize=9)
-    ax.legend(fontsize=6.5, loc="upper left", bbox_to_anchor=(1.01, 1.0))
-    fig.suptitle("E6b  U(1) structure of the BEQS experiments", fontsize=10, y=1.03)
-    fig.tight_layout()
+        ax.semilogy(t[1:], np.where(y[1:] > 0, y[1:], np.nan), color=col, ls=ls, label=lab, marker=mk, ms=3,
+                    mfc="white", lw=1.3 if key == "thmA" else 1.0)
+    ax.axhline(2.0, color=MUTED, lw=0.8, ls=":", label="trivial value $2\\,$osc$(O)$")
+    ax.set_xlabel("$t$ (ms)")
+    ax.set_title("(c) learned model, Néel quench")
+    handles, labels = ax.get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=3, bbox_to_anchor=(0.5, 0.0), title="(c):",
+               alignment="left")
+    fig.tight_layout(rect=(0, 0.2, 1, 1))
+    fig.suptitle("E6b  U(1) structure of the BEQS experiments")
     return save_figure(fig, "e6_symmetry")
 
 

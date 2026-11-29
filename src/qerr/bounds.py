@@ -65,7 +65,11 @@ def charged_observable_bound(t, dH_norm, gamma_c, q, O_norm=1.0):
 
 
 def zeno_bound(t, dH_norm, dHq_norms: dict, gamma_c, O_norm=1.0):
-    """Theorem B3: sum_{q != 0} 4 osc(O) ||dH|| ||dH_q|| phi(2 gamma_c q^2, t); dHq_norms holds both signs."""
+    """Theorem B3: sum_{q != 0} 4 osc(O) ||dH|| ||dH_q|| phi(2 gamma_c q^2, t) over the keys q of dHq_norms.
+
+    Pass {p: ||dH_p + dH_{-p}||} for p > 0 for the grouped form that the manuscript states (Theorem 4), or
+    {q: ||dH_q||} for both signs for the weaker form that follows from it by the triangle inequality.
+    """
     t = np.asarray(t, float)
     total = np.zeros_like(t)
     for q, norm_q in dHq_norms.items():

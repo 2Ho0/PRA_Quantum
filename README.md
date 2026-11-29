@@ -76,7 +76,7 @@ python e33_seed_robustness.py --part B   # run at most two parts at once, then -
 python e33_seed_robustness.py --part C
 ```
 
-E8–E16 and E6c cache their results in `results/*.npz`; `--replot` redraws the figure from the cache. Parallel runs are memory-bound on Windows (commit limit): run the long scripts one or two at a time.
+E8–E16 and E6c cache their results in `results/*.npz`, and `e1_charge_anatomy.py`, `e3b_expected_error_bound.py`, `e5_free_fermion.py`, `e6_ion_learning.py`, `e6_symmetry.py` and `e7_local_zeno.py` keep the arrays of their figures there as well; `--replot` redraws a figure from these files. The figures are drawn at their printed width in the manuscript (one column 246 pt, full width 510 pt). Parallel runs are memory-bound on Windows (commit limit): run the long scripts one or two at a time.
 
 ## Data and attribution
 

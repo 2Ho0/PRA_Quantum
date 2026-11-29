@@ -12,7 +12,8 @@ gamma_c + beta t, the memory model).
     initial state, by b_k(t) = int_0^t ||V_k^dag(O_u)|| du with O_u = e^{u L_ref^dag} O. The bootstrap spread of
     theta_k - theta_hat stands in for that of theta_hat - theta_true and b_k is even in the deviation, so the band is
     the 95% bootstrap quantile B(t). A point is covered if |data - prediction| <= B(t) + 1.96 SEM, and the band is
-    vacuous once B(t) >= osc(O). Corollary A.1 (the BEQS form 2 t ||dH_k|| osc(O)) is given for orientation.
+    vacuous once B(t) >= 2 osc(O) = lambda_max - lambda_min (the variable `osc` below). Corollary A.1 (the BEQS
+    form 2 t ||dH_k|| osc(O)) is given for orientation.
     Observables, one per charge class: mean Z, mean X, mean Y and, for the central pair (4, 5), the flip-flop
     (XX + YY)/2, ZZ and the charge-2 part (XX - YY)/2. Norms by Lanczos (ARPACK, tol 1e-9), integrals by the
     trapezoid rule on a 0.25 ms grid (the change from the 0.5 ms grid is reported).
@@ -37,7 +38,7 @@ import numpy as np
 from scipy.integrate import cumulative_trapezoid
 from scipy.sparse.linalg import ArpackNoConvergence, eigsh
 
-from common import CAT, INK, MUTED, RESULTS, save_figure, save_json, style
+from common import CAT, INK, MUTED, RESULTS, TEXT_W, save_figure, save_json, style
 from e6_ion_learning import N, ansatz, observables, physical
 from e6c_validation import charge_classes, combine, combine_sem
 from e11_model_selection import validate_job
@@ -134,7 +135,9 @@ def analyse_certified(cert, z, boot):
         b = cumulative_trapezoid(integ, U, axis=1, initial=0.0)[:, ::2]  # U[2j] = times[j]
         b_coarse = cumulative_trapezoid(integ[:, ::2], times, axis=1, initial=0.0)
         B = np.percentile(b, 95, axis=0)
-        beqs = np.percentile(2.0 * hnorm * osc, 95) * times
+        # `osc` holds lambda_max - lambda_min = 2 osc(O), the trivial value, so the Duhamel form 2 t ||dH|| osc(O) is
+        # t ||dH|| osc. Corrected on 2026-11-17 (research note Q48); before, 2 * hnorm * osc drew twice this form.
+        beqs = np.percentile(hnorm * osc, 95) * times
         co = [{k[p]: c for p, c in OBS[name]}]
         d, p, s = combine(data, co)[..., 0], combine(pred, co)[..., 0], combine_sem(sem, co)[..., 0]
         dev = np.abs(d - p)
@@ -155,7 +158,7 @@ def analyse_certified(cert, z, boot):
             "max |data - prediction| out of sample": float(dev[:, oos].max()),
             "quadrature: max relative change from the 0.5 ms grid": float(
                 np.max(np.abs(b_coarse[:, 1:] - b[:, 1:]) / np.maximum(b[:, 1:], 1e-300))),
-            "osc(O)": osc,
+            "2 osc(O) = lambda_max - lambda_min (trivial value)": osc,
             "statistical band of the same observable (added after the run)": {
                 "1.96 sd_boot at 1.5 / 5 / 10 ms, larger of the two initial states": [
                     float(Z95 * sd[:, j].max()) for j in at],
@@ -188,35 +191,30 @@ def analyse_bands(bands, z):
 
 def plot_certified(curves, times, out):
     plt = style()
-    fig, axes = plt.subplots(2, 3, figsize=(11.5, 6.4), sharex=True)
+    fig, axes = plt.subplots(2, 3, figsize=(TEXT_W, 4.7), sharex=True)
     for ax, name in zip(axes.ravel(), OBS):
         dev, s, B, beqs, osc, sd = curves[name]
         ax.axvspan(0.0, T_LEARN, color=MUTED, alpha=0.08, lw=0)
         for st, (c, mk) in enumerate(((CAT[0], "o"), (CAT[1], "s"))):
-            ax.errorbar(times + 0.06 * (st - 0.5), dev[st], yerr=Z95 * s[st], fmt=mk, ms=3.5, color=c, lw=0.8,
+            ax.errorbar(times + 0.06 * (st - 0.5), dev[st], yerr=Z95 * s[st], fmt=mk, ms=3, color=c, lw=0.7,
                         capsize=0, label=f"initial state {st + 1}")
-            ax.plot(times, Z95 * sd[st], color=c, lw=1.0, ls="-.",
-                    label="statistical band 1.96 sd_boot" if st == 0 else None)
-        ax.plot(times, B, color=INK, lw=1.6, label="Theorem A, 95% band")
-        ax.plot(times, beqs, color=INK, lw=1.0, ls="--", label="Corollary A.1 (BEQS form)")
-        ax.axhline(osc, color=MUTED, lw=0.8, ls=":", label="osc(O): vacuous above")
+            ax.plot(times, Z95 * sd[st], color=c, lw=0.9, ls="-.",
+                    label="statistical band $1.96\\,s_{\\rm boot}$" if st == 0 else None)
+        ax.plot(times, B, color=INK, lw=1.3, label="Theorem 1, 95% band")
+        ax.plot(times, beqs, color=INK, lw=0.9, ls="--", label="Duhamel bound (Kraft et al.)")
+        ax.axhline(osc, color=MUTED, lw=0.8, ls=":", label="trivial value $2\\,$osc$(O)$")
         ax.set_yscale("log")
         ax.set_ylim(1e-3, 3 * osc)
-        r = out[name]
-        vac = r["band vacuous from (ms)"]
-        stat = r["statistical band of the same observable (added after the run)"]
-        ax.set_title(f"{name}\nTheorem A covers {r['out-of-sample coverage, Theorem A band + 1.96 SEM']:.0%}, "
-                     + (f"vacuous from {vac:g} ms" if vac is not None else "never vacuous")
-                     + f"\nstatistical band covers {stat['out-of-sample coverage, 1.96 sqrt(sd_boot^2 + SEM^2)']:.0%}",
-                     fontsize=8)
+        stat = out[name]["statistical band of the same observable (added after the run)"]
+        ax.set_title(f"{name}\nstatistical band covers {stat['out-of-sample coverage, 1.96 sqrt(sd_boot^2 + SEM^2)']:.0%}")
     for ax in axes[1]:
-        ax.set_xlabel("t (ms)")
+        ax.set_xlabel("$t$ (ms)")
     for ax in axes[:, 0]:
-        ax.set_ylabel("|data - X15 prediction|")
+        ax.set_ylabel("deviation from X15")
     handles, labels = axes[0, 0].get_legend_handles_labels()
-    fig.legend(handles, labels, fontsize=7.5, loc="lower center", ncol=len(labels), frameon=False)
-    fig.suptitle("E15a: certified bands against held-out data (data: Kraft et al.; grey: learning window)")
-    fig.tight_layout(rect=(0, 0.05, 1, 1))
+    fig.legend(handles, labels, loc="lower center", ncol=3)
+    fig.tight_layout(rect=(0, 0.1, 1, 1))
+    fig.suptitle("E15a: forgetting bands against held-out data (data: Kraft et al.; grey: learning window)")
     return save_figure(fig, "e15_certified")
 
 
@@ -236,8 +234,8 @@ def plot_bands(out):
     axes[0].legend(fontsize=7)
     axes[0].set_title("(a) rms deviation / predicted spread")
     axes[1].set_title("(b) coverage of the 95% band")
-    fig.suptitle("E15b: statistical bands (bootstrap + shot noise) against held-out data (data: Kraft et al.)")
     fig.tight_layout()
+    fig.suptitle("E15b: statistical bands (bootstrap + shot noise) against held-out data (data: Kraft et al.)")
     return save_figure(fig, "e15_bands")
 
 

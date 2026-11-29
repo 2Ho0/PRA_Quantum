@@ -401,8 +401,8 @@ The data were measured by Kraft et al. and are analysed here from their public d
 
 **Out-of-sample bands (E15).** The two reference models of E11 are learned on t ≤ 1.5 ms and predict 1.5 < t ≤ 10 ms: X15 (U(1)-symmetric couplings, single-site fields, collective dephasing, fixed D5/2 emission) and the memory model Xb15 (collective rate γ_c + βt).
 - *Certified band.* Theorem A in its general-V form, with the bootstrap deviations V_k = L_k − L_ref of X15 (30 refits) and the 95% quantile over k. It holds for every initial state.
-  - Only mean Z stays informative to 10 ms: B = 0.13, 0.60 and 1.62 at 1.5, 5 and 10 ms, against osc(O) = 2. Its integrand at u = 0 is 0.063 per ms, against 0.29 for mean X and Y and 0.84–1.66 for the observables of the central pair. This is Remark A.3 on data: a conserved observable sees only the symmetry-breaking part of δH.
-  - The other observables become vacuous at 1–4 ms. Corollary A.1, the BEQS form, is already 12.6 at 1.5 ms.
+  - Only mean Z stays informative to 10 ms: B = 0.13, 0.60 and 1.62 at 1.5, 5 and 10 ms, against the trivial value 2 osc(O) = 2. Its integrand at u = 0 is 0.063 per ms, against 0.29 for mean X and Y and 0.84–1.66 for the observables of the central pair. This is Remark A.3 on data: a conserved observable sees only the symmetry-breaking part of δH.
+  - The other observables become vacuous at 1–4 ms. Corollary A.1, the BEQS form, is already 6.3 at 1.5 ms.
   - The preregistered coverage (at least 90% of the held-out points) is met with 100%, but mostly after the band has become vacuous. While it is informative, it covers every held-out point of mean Z, X and Y.
 - *Statistical band.* Twelve bootstrap refits per model, simulated exactly; the band is 1.96 √(sd_boot² + SEM²). It is 30–550 times narrower than the certified band and informative throughout.
   - Calibration factors, rms deviation over predicted spread, for X15 and Xb15: 1.49–1.54 and 1.47–1.50 in the three neutral classes; 1.82–2.40 and 0.61–1.12 in the three charged classes; 1.77 and 1.08 over all 435 observables.
