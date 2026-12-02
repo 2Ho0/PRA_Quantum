@@ -78,8 +78,16 @@ python e33_seed_robustness.py --part C
 
 E8–E16 and E6c cache their results in `results/*.npz`, and `e1_charge_anatomy.py`, `e3b_expected_error_bound.py`, `e5_free_fermion.py`, `e6_ion_learning.py`, `e6_symmetry.py` and `e7_local_zeno.py` keep the arrays of their figures there as well; `--replot` redraws a figure from these files. The figures are drawn at their printed width in the manuscript (one column 246 pt, full width 510 pt). Parallel runs are memory-bound on Windows (commit limit): run the long scripts one or two at a time.
 
+The four result figures of the manuscript (E1, E8, E11 panels a and b, E32) are drawn in MATLAB (R2025b) from the same stored results, at their print width with 9 pt Times New Roman text:
+
+```bash
+cd experiments
+python matlab_figdata.py                       # arrays of the figures -> results/matlab/fig*.mat (no recomputation)
+matlab -batch "cd matlab; paper_figures"       # -> results/matlab/<name>.pdf (vector) and .png
+```
+
 ## Data and attribution
 
 The experimental data are those of Kraft et al. (Zenodo [10.5281/zenodo.17750419](https://doi.org/10.5281/zenodo.17750419), CC BY 4.0). They are not redistributed here.
 
-The measurement bases of the 10-ion data are not stored in the record. We infer them from the t = 0 statistics of the two known initial states; see `docs/data/beqs-data-notes.md`. Our analysis is independent and is not endorsed by the original authors.
+The measurement bases of the 10-ion data are not stored in the record. We infer them from the t = 0 statistics of the two known initial states; see `docs/data/beqs-data-notes.md`.

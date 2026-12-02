@@ -319,7 +319,10 @@ def plot(times, pred, data, sem, out):
                 ms=6 if mk == "*" else 4.5, label=v, ls="none")
     ax.plot([table[n]["SEM"] for n in names], np.arange(len(names)), "|", color=INK, ms=10, mew=1.5,
             label="statistical error")
-    ax.set_yticks(np.arange(len(names)), names)
+    tick = {"q=0  Z_i": "$q=0$  $Z_i$", "q=0  Z_iZ_j": "$q=0$  $Z_iZ_j$", "q=0  flip-flop": "$q=0$  flip-flop",
+            "q=±1  X_i, Y_i": "$q=\\pm1$  $X_i$, $Y_i$", "q=±1  XZ-type": "$q=\\pm1$  $XZ$-type",
+            "q=±2  pair": "$q=\\pm2$  pair"}  # class names stay plain text in the JSON; the axis shows them as math
+    ax.set_yticks(np.arange(len(names)), [tick.get(n, n) for n in names])
     ax.invert_yaxis()
     ax.set_xlabel("out-of-sample rms error, $5 < t \\leq 10$ ms")
     ax.set_title("(a) validation by charge class")
