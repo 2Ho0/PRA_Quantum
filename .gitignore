@@ -11,6 +11,8 @@ venv/
 
 # Third-party papers are copyrighted; see Ref/README.md for links
 Ref/*.pdf
+# Text extracted from those papers (paper-reading tools) is copyrighted too
+Ref/*.txt
 
 # Downloaded datasets (fetched by scripts, never committed)
 data/raw/

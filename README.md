@@ -17,14 +17,14 @@ This work asks how much two features of real devices tighten these error bars, a
 - Symmetric imperfections, among them incoherent spin flips, enter at first order and are not protected.
 - Exact simulations of a six-qubit long-range XY chain check every case of this classification.
 - In public dephasing data of twelve trapped ions, coherences of zero charge do not decay, and charged coherences decay with exponents close to the square of their charge.
-- In public data of ten trapped ions, a minimal model with U(1)-symmetric couplings and collective dephasing predicts held-out data with an rms error of 0.052 ± 0.002, against 0.118 for an unconstrained fit.
+- In public data of ten trapped ions, a minimal model with U(1)-symmetric couplings and collective dephasing predicts held-out data with an rms error of 0.052 ± 0.002, against 0.118 for a least-squares fit of a larger ansatz with a full dephasing matrix.
 
 ## Repository
 
 | Path | Content |
 |---|---|
 | `src/qerr/` | Python library: Lindblad dynamics, charge sectors, error bounds, Lindbladian learning (integral method), classical shadows, readers for the public data |
-| `experiments/` | One script per numerical experiment (E1–E33); each writes its results to `results/` |
+| `experiments/` | One script per numerical experiment (E1–E34); each writes its results to `results/` |
 | `experiments/matlab/` | MATLAB drawing of the result figures of the manuscript |
 | `results/` | Result files (JSON, NPZ) and figures |
 | `data/` | Download scripts for the public raw data, which check the md5 checksums |
@@ -38,9 +38,9 @@ This work asks how much two features of real devices tighten these error bars, a
 | Sec. IV, Fig. 3 (charge classification) | `e1_charge_anatomy.py` |
 | Sec. IV, Fig. 4 (coherent and dissipative imperfections) | `e8_symmetry_classes.py` |
 | Sec. IV, Heisenberg-picture bound against the Duhamel bound | `e2_forgetting.py` |
-| Sec. V A (re-learned generator, dephasing, U(1)-breaking couplings) | `e6_ion_learning.py`, `e6b_j1_uncertainty.py`, `e6_symmetry.py`, `e9_symmetry_data.py`, `e28_claim_checks.py` |
-| Sec. V B, Fig. 5 (model selection, calibration, error bands) | `e11_model_selection.py`, `e15_coverage.py`, `e11i_rms_uncertainty.py` |
-| Sec. V C (conserved charge-0 quantities) | `e17_neutral_diagnosis.py` |
+| Sec. V A (re-learned generator, dephasing, U(1)-breaking terms) | `e6_ion_learning.py`, `e6b_j1_uncertainty.py`, `e6_symmetry.py`, `e9_symmetry_data.py`, `e28_claim_checks.py` |
+| Sec. V B, Fig. 5 (model selection, ansatz of the form of Kraft et al., calibration, error bands) | `e11_model_selection.py`, `e34_beqs_ansatz.py`, `e15_coverage.py`, `e11i_rms_uncertainty.py` |
+| Sec. V C (conserved charge-0 quantities, magnetization statistics of the 51-ion quench) | `e17_neutral_diagnosis.py`, `e6_symmetry.py`, `e19_flip_rate_crosscheck.py`, `e20_flip_models.py` |
 | Sec. V D, Fig. 6 (charge dependence of collective dephasing) | `e32_charge_dephasing.py` |
 | Repetition over random draws and synthetic realizations | `e33_seed_robustness.py` |
 
