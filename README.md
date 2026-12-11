@@ -1,4 +1,4 @@
-# Symmetry-resolved error bounds for open quantum simulation
+# Symmetry selection rules in open quantum simulators
 
 Code, data analysis and results for the manuscript of the same title.
 
